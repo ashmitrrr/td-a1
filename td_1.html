@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title></title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:#050505}
+body{margin:0;min-height:100vh;background:#050505;color:#d8d8d8;font:14px "Times New Roman",Times,serif;display:flex;justify-content:center;padding:20px}
+main{width:min(92vw,560px);display:flex;flex-direction:column;gap:18px}
+header{display:flex;justify-content:space-between;letter-spacing:.16em;color:#6b6b6b;font-size:13px}
+canvas{width:100%;aspect-ratio:1;border-radius:14px;display:block}
+nav{display:flex;align-items:center}
+button{flex:1;background:none;border:1px solid #333;color:#777;font:inherit;font-size:clamp(9px,2.3vw,13px);letter-spacing:.04em;padding:14px 2px;border-radius:3px;cursor:pointer;transition:.3s}
+button:hover{color:#aaa}
+button.on{color:#fff;border-color:#999}
+.ar{width:clamp(10px,4vw,28px);height:1px;background:#444;position:relative;flex:none}
+.ar::after{content:"";position:absolute;right:0;top:-4px;border:4px solid transparent;border-left:7px solid #444;border-right:0}
+p{margin:0;text-align:center;transition:opacity .3s}
+#line{font:clamp(17px,4vw,21px)/1.5 "Times New Roman",Times,serif;min-height:3em;color:#eee}
+#note{color:#6a6a6a;font-size:14px;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<main>
+  <header><span></span></header>
+  <canvas></canvas>
+  <nav>
+    <button class="on">POSITIONALITY</button><span class="ar"></span><button>PURPOSE</button><span class="ar"></span><button>CHOICE</button><span class="ar"></span><button>AGENCY</button>
+  </nav>
+  <div>
+    <p id="line"></p>
+    <p id="note"></p>
+  </div>
+</main>
+<script>
+//const S = [
+//  {tag:'01 · DEFAULT LENS', line:'I see patterns, systems, and structure first—before the quieter human story around them.', note:'Positionality: where I stand shapes what I notice first.'},
+//  {line:'I want change that leaves everyday people and shared spaces stronger, not just faster or optimised.', note:'Purpose: progress is measured by who it leaves better off.'},
+//  {line:'I consciously choose where to slow down, listen, and act with others instead of running on default.', note:'Choice: reflection turns awareness into a deliberate decision.'},
+//  {line:'Within real constraints and structures, I turn technical clarity into practical, grounded action.', note:'Agency: purpose meets constraint, and action stays accountable to others.'}
+//];
+// region order: sky, branch, foliage, dome, water, ground, trunk, swing
+const P = [
+  [[150,165,195],[40,44,56],[110,120,145],[110,118,140],[48,66,100],[225,230,240],[30,28,32],[200,200,210]],
+  [[215,170,185],[60,40,50],[200,120,130],[160,140,150],[70,110,150],[235,205,150],[30,20,24],[225,200,190]],
+  [[245,170,70],[90,40,18],[235,120,40],[150,130,90],[40,110,150],[235,190,70],[28,16,10],[230,200,150]],
+  [[170,215,140],[50,48,30],[110,160,50],[110,150,140],[40,140,150],[200,225,110],[20,14,10],[225,215,170]]
+];
+const N = 72, cv = document.querySelector('canvas'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id), btns = [...document.querySelectorAll('button')];
+const h = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x) };
+
+function region(i, j, sw) {
+  const u = i / N, v = j / N, x = u - sw * (v - .2), vb = .38 - .24 * Math.sin(Math.PI * u);
+  if (u > .9 - .03 * Math.sin(v * 7)) return 6;
+  if (v > .87 + .02 * h(i, 3)) return 5;
+  if (v > .83 && v < .855 && x > .4 && x < .7) return 7;
+  if (v > vb && v < .83 && (Math.abs(x - .4) < .008 || Math.abs(x - .7) < .008)) return 7;
+  if (Math.abs(v - vb) < .022) return 1;
+  if (v < vb) return h(i, j) > .45 ? 2 : 0;
+  if (u < .8 && h(i, 0) > .6 && v < vb + .08 + .3 * h(i, 1)) return 2;
+  if (v > .56) return 4;
+  return u > .25 && u < .82 ? 3 : (h(i, j) > .5 ? 2 : 0);
+}
+
+let cur = 0, tgt = 0;
+function frame(ms) {
+  const t = ms / 1000; cur += (tgt - cur) * .045;
+  const w = [0, 1, 2, 3].map(k => { const a = Math.max(0, 1 - Math.abs(cur - k)); return a * a * (3 - 2 * a) });
+  const col = P[0].map((_, r) => [0, 1, 2].map(c => w.reduce((a, wk, k) => a + wk * P[k][r][c], 0)));
+  const sw = (w[2] * .035 + w[3] * .012) * Math.sin(t * 1.3), c = cv.width / N, R = c / 2;
+  ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, cv.width, cv.width);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const r = region(i, j, sw), n = h(i, j), u = i / N, v = j / N;
+    let [cr, cg, cb] = col[r];
+    let l = (.72 + .28 * n + w[3] * .28 * Math.sin(u * 22 - t * 2.4 + v * 9) * (r == 4 || r == 2 ? 1 : .4)) * (1 + w[1] * .12 * Math.sin(t * 1.1));
+    if (n > .965 && (r == 0 || r == 4 || r == 2) && Math.sin(t * 2 + n * 50) > 0) { cr = cg = cb = 245; l = 1.1 }
+    ctx.fillStyle = `rgb(${cr * l | 0},${cg * l | 0},${cb * l | 0})`;
+    ctx.beginPath(); ctx.arc(i * c + R, j * c + R, R * (.38 + .5 * Math.min(l, 1.1)), 0, 6.283); ctx.fill();
+  }
+  requestAnimationFrame(frame);
+}
+
+function size() { const d = devicePixelRatio || 1; cv.width = cv.height = Math.round(cv.clientWidth * d) }
+function set(k) {
+  tgt = k; btns.forEach((b, i) => b.classList.toggle('on', i == k));
+  const l = $('line'), n = $('note'); l.style.opacity = n.style.opacity = 0;
+  setTimeout(() => { l.textContent = S[k].line; n.textContent = S[k].note; l.style.opacity = n.style.opacity = 1 }, 300);
+}
+btns.forEach((b, i) => b.onclick = () => set(i));
+addEventListener('resize', size); size(); set(0); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
